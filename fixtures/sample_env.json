@@ -1,0 +1,12 @@
+{
+  "name": "sample-python-env",
+  "tasks": [
+    {
+      "task_id": "fix-fizzbuzz",
+      "instruction": "The fizzbuzz helper in the workspace prints wrong output for multiples of 15. Read the existing code, find the bug, and fix it so all provided tests pass without changing the test file itself.",
+      "setup_commands": ["mkdir -p work && printf 'def fb(n):\\n    return \"fizzbuzz\" if n%%3==0 else str(n)\\n' > work/sol.py"],
+      "solution_command": "printf 'def fb(n):\\n    return \"fizzbuzz\" if n%%15==0 else (\"fizz\" if n%%3==0 else (\"buzz\" if n%%5==0 else str(n)))\\n' > work/sol.py",
+      "test_command": "python3 -c \"import sys; sys.path.insert(0,'work'); from sol import fb; assert fb(15)=='fizzbuzz' and fb(3)=='fizz' and fb(5)=='buzz' and fb(7)=='7'\""
+    }
+  ]
+}
