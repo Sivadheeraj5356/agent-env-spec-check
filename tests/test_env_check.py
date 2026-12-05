@@ -38,6 +38,46 @@ class TestValidateTask(unittest.TestCase):
         self.assertTrue(any("list" in p for p in ec.validate_task(task)))
 
 
+class TestMalformedSpecs(unittest.TestCase):
+    def test_null_setup_commands_flagged(self):
+        task = dict(base_task())
+        task["setup_commands"] = None
+        self.assertTrue(any("list" in p for p in ec.validate_task(task)))
+
+    def test_non_string_instruction_flagged(self):
+        task = dict(base_task())
+        task["instruction"] = 123
+        self.assertTrue(any("instruction must be a string" in p for p in ec.validate_task(task)))
+
+    def test_non_string_commands_flagged(self):
+        task = dict(base_task())
+        task["test_command"] = 5
+        task["setup_commands"] = ["echo ok", 7]
+        problems = ec.validate_task(task)
+        self.assertTrue(any("test_command must be a string" in p for p in problems))
+        self.assertTrue(any("only strings" in p for p in problems))
+
+    def test_non_object_task_flagged(self):
+        self.assertEqual(ec.validate_task("echo hi"), ["task must be an object"])
+
+    def test_audit_survives_malformed_tasks(self):
+        task = dict(base_task())
+        task["setup_commands"] = None
+        report = ec.audit_environment({"tasks": [task, "echo hi"]}, check_flaky=False)
+        self.assertEqual(report["summary"]["total"], 2)
+        self.assertEqual(report["summary"]["clean"], 0)
+        self.assertFalse(report["summary"]["all_clean"])
+
+    def test_duplicate_task_ids_reported_separately(self):
+        env = base_env()
+        env["tasks"] = [env["tasks"][0], dict(env["tasks"][0])]
+        report = ec.audit_environment(env, check_flaky=False)
+        self.assertEqual(len(report["tasks"]), 2)
+        duplicate = [e for e in report["tasks"].values() if any("duplicate" in p for p in e["schema_problems"])]
+        self.assertEqual(len(duplicate), 1)
+        self.assertFalse(report["summary"]["all_clean"])
+
+
 class TestRunCommand(unittest.TestCase):
     def test_success(self):
         code, _ = ec.run_command("true")
