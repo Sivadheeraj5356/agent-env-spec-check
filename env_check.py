@@ -20,15 +20,27 @@ def load_env(path):
 
 def validate_task(task):
     """Schema and clarity problems with one task spec; empty means clean."""
+    if not isinstance(task, dict):
+        return ["task must be an object"]
     problems = []
     for field in REQUIRED_TASK_FIELDS:
         if field not in task:
             problems.append("missing %s" % field)
-    inst = task.get("instruction", "")
-    if inst and len(inst.split()) < 10:
-        problems.append("instruction too vague (%d words)" % len(inst.split()))
-    if task.get("setup_commands") is not None and not isinstance(task.get("setup_commands"), list):
-        problems.append("setup_commands must be a list")
+    if "instruction" in task:
+        inst = task["instruction"]
+        if not isinstance(inst, str):
+            problems.append("instruction must be a string")
+        elif inst and len(inst.split()) < 10:
+            problems.append("instruction too vague (%d words)" % len(inst.split()))
+    if "setup_commands" in task:
+        setup = task["setup_commands"]
+        if not isinstance(setup, list):
+            problems.append("setup_commands must be a list")
+        elif not all(isinstance(cmd, str) for cmd in setup):
+            problems.append("setup_commands must contain only strings")
+    for field in ("test_command", "solution_command"):
+        if field in task and not isinstance(task[field], str):
+            problems.append("%s must be a string" % field)
     return problems
 
 
@@ -72,8 +84,11 @@ def audit_environment(env, cwd=None, check_flaky=True):
     """Full audit of every task in an environment spec."""
     report = {"tasks": {}, "summary": {"total": 0, "clean": 0}}
     for task in env.get("tasks", []):
-        tid = task.get("task_id", "?")
+        tid = task.get("task_id", "?") if isinstance(task, dict) else "?"
         entry = {"schema_problems": validate_task(task)}
+        if tid in report["tasks"]:
+            entry["schema_problems"].append("duplicate task_id %r" % tid)
+            tid = "%s (duplicate %d)" % (tid, report["summary"]["total"])
         if not entry["schema_problems"]:
             for cmd in task.get("setup_commands", []):
                 code, out = run_command(cmd, cwd)
